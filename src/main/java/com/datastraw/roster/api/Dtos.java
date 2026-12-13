@@ -68,7 +68,7 @@ public final class Dtos {
                                  boolean primary) {
     }
 
-    public record EmployeeView(Long id, String name, Long podId, String podName, String preferredWeeklyOff,
+    public record EmployeeView(Long id, String name, String email, Long podId, String podName, String preferredWeeklyOff,
                                boolean active, List<AssignmentView> assignments) {
     }
 

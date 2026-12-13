@@ -7,7 +7,6 @@ import com.datastraw.roster.enums.EntryStatus;
 import com.datastraw.roster.enums.RosterStatus;
 import com.datastraw.roster.generation.GenerationInput;
 import com.datastraw.roster.generation.GenerationResult;
-import com.datastraw.roster.logic.CoverageContext;
 import com.datastraw.roster.repository.*;
 import com.datastraw.roster.validation.ValidationResult;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +45,7 @@ public class RosterWorkflowService {
         List<RosterEntry> lockedEntries = roster.getId() == null
                 ? List.of()
                 : entries.findByRosterIdWithEmployee(roster.getId()).stream()
-                        .filter(RosterEntry::isManualEdit)
+                        .filter(entry -> Objects.requireNonNull(entry).isManualEdit())
                         .toList();
 
         GenerationResult generated = generator.generate(
@@ -209,7 +208,8 @@ public class RosterWorkflowService {
                 .collect(Collectors.groupingBy(entry -> entry.getEmployee().getId(), LinkedHashMap::new,
                         Collectors.toList()));
         Map<Long, Employee> employeesById = employees.findAllWithPod().stream()
-                .collect(Collectors.toMap(Employee::getId, Function.identity()));
+                .collect(Collectors.toMap(employee -> Objects.requireNonNull(employee).getId(),
+                        Function.identity()));
         Map<Long, List<Assignment>> assignmentsByEmployee = assignments.findAllWithDetails().stream()
                 .collect(Collectors.groupingBy(assignment -> assignment.getEmployee().getId()));
 
@@ -220,7 +220,8 @@ public class RosterWorkflowService {
                 throw new IllegalStateException("Employee " + row.getKey() + " for this roster no longer exists.");
             }
             Map<LocalDate, RosterEntry> entriesByDate = row.getValue().stream()
-                    .collect(Collectors.toMap(RosterEntry::getDate, Function.identity()));
+                    .collect(Collectors.toMap(entry -> Objects.requireNonNull(entry).getDate(),
+                            Function.identity()));
             List<Dtos.Cell> cells = days.stream().map(date -> {
                 RosterEntry entry = entriesByDate.get(date);
                 if (entry == null) {
@@ -244,7 +245,8 @@ public class RosterWorkflowService {
         }
 
         List<Dtos.CoverView> coverViews = covers.findByRosterIdWithDetails(roster.getId()).stream()
-                .sorted(Comparator.comparing(CoverAssignment::getDate)
+                .sorted(Comparator.comparing((CoverAssignment cover) ->
+                                Objects.requireNonNull(cover).getDate())
                         .thenComparing(cover -> cover.getProcess().getId())
                         .thenComparing(cover -> cover.getEmployee().getId()))
                 .map(cover -> new Dtos.CoverView(

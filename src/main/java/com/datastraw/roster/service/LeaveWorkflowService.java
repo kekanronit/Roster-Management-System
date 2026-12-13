@@ -123,7 +123,9 @@ public class LeaveWorkflowService {
                 .collect(Collectors.toSet());
         return rosters.findAll().stream()
                 .filter(roster -> rosterMonths.contains(YearMonth.of(roster.getYear(), roster.getMonth())))
-                .sorted(Comparator.comparing(Roster::getYear).thenComparing(Roster::getMonth))
+                .sorted(Comparator.comparing((Roster roster) ->
+                                Objects.requireNonNull(roster).getYear())
+                        .thenComparing(roster -> Objects.requireNonNull(roster).getMonth()))
                 .toList();
     }
 

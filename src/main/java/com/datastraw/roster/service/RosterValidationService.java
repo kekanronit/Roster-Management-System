@@ -6,7 +6,6 @@ import com.datastraw.roster.entity.Roster;
 import com.datastraw.roster.entity.RosterEntry;
 import com.datastraw.roster.enums.EntryStatus;
 import com.datastraw.roster.repository.*;
-import com.datastraw.roster.logic.CoverageContext;
 import com.datastraw.roster.validation.RosterData;
 import com.datastraw.roster.validation.RosterValidator;
 import com.datastraw.roster.validation.ValidationResult;

@@ -60,12 +60,13 @@ public class ReferenceDataService {
                 .collect(Collectors.groupingBy(process -> process.getBrand().getId()));
 
         return brands.findAll().stream()
-                .sorted(Comparator.comparing(Brand::getName, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparing((Brand brand) ->
+                                Objects.requireNonNull(brand).getName(), String.CASE_INSENSITIVE_ORDER))
                 .map(brand -> {
                     List<BrandProcess> brandProcesses = processesByBrand.getOrDefault(brand.getId(), List.of());
                     Set<Long> primaryEmployeeIds = brandProcesses.stream()
                             .flatMap(process -> assignmentsByProcess.getOrDefault(process.getId(), List.of()).stream())
-                            .filter(Assignment::isPrimary)
+                            .filter(assignment -> Objects.requireNonNull(assignment).isPrimary())
                             .map(assignment -> assignment.getEmployee().getId())
                             .collect(Collectors.toSet());
                     List<Dtos.ProcessView> processViews = brandProcesses.stream()
@@ -113,13 +114,15 @@ public class ReferenceDataService {
     public List<Dtos.PodView> pods() {
         List<Employee> allEmployees = employees.findAllWithPod();
         Map<Long, Employee> employeeById = allEmployees.stream()
-                .collect(Collectors.toMap(Employee::getId, employee -> employee));
+                .collect(Collectors.toMap(employee -> Objects.requireNonNull(employee).getId(),
+                        employee -> employee));
         Map<Long, Long> employeeCounts = allEmployees.stream()
                 .filter(employee -> employee.getPod() != null)
                 .collect(Collectors.groupingBy(employee -> employee.getPod().getId(), Collectors.counting()));
 
         return pods.findAll().stream()
-                .sorted(Comparator.comparing(Pod::getName, String.CASE_INSENSITIVE_ORDER))
+                .sorted(Comparator.comparing((Pod pod) ->
+                                Objects.requireNonNull(pod).getName(), String.CASE_INSENSITIVE_ORDER))
                 .map(pod -> podView(pod, employeeById, employeeCounts))
                 .toList();
     }
@@ -130,7 +133,8 @@ public class ReferenceDataService {
                 .orElseThrow(() -> new NotFoundException("Pod not found: " + podId));
         List<Employee> allEmployees = employees.findAllWithPod();
         Map<Long, Employee> employeeById = allEmployees.stream()
-                .collect(Collectors.toMap(Employee::getId, employee -> employee));
+                .collect(Collectors.toMap(employee -> Objects.requireNonNull(employee).getId(),
+                        employee -> employee));
         Map<Long, Long> employeeCounts = allEmployees.stream()
                 .filter(employee -> employee.getPod() != null)
                 .collect(Collectors.groupingBy(employee -> employee.getPod().getId(), Collectors.counting()));
@@ -139,15 +143,20 @@ public class ReferenceDataService {
 
     @Transactional(readOnly = true)
     public List<Dtos.HolidayView> holidays(LocalDate from, LocalDate to) {
-        if ((from == null) != (to == null)) {
+        List<Holiday> result;
+        if (from == null && to == null) {
+            result = holidays.findAll();
+        } else if (from == null || to == null) {
             throw new IllegalArgumentException("Both from and to dates are required when filtering holidays.");
+        } else {
+            if (to.isBefore(from)) {
+                throw new IllegalArgumentException("Holiday filter end date must be on or after start date.");
+            }
+            result = holidays.findByDateBetween(from, to);
         }
-        if (from != null && to.isBefore(from)) {
-            throw new IllegalArgumentException("Holiday filter end date must be on or after start date.");
-        }
-        List<Holiday> result = from == null ? holidays.findAll() : holidays.findByDateBetween(from, to);
         return result.stream()
-                .sorted(Comparator.comparing(Holiday::getDate))
+                .sorted(Comparator.comparing((Holiday holiday) ->
+                        Objects.requireNonNull(holiday).getDate()))
                 .map(holiday -> new Dtos.HolidayView(holiday.getId(), holiday.getDate(), holiday.getName()))
                 .toList();
     }
@@ -161,15 +170,17 @@ public class ReferenceDataService {
 
     @Transactional(readOnly = true)
     public List<Dtos.CoverageOverrideView> coverageOverrides(LocalDate from, LocalDate to) {
-        if ((from == null) != (to == null)) {
+        List<CoverageOverride> result;
+        if (from == null && to == null) {
+            result = coverageOverrides.findAllWithDetails();
+        } else if (from == null || to == null) {
             throw new IllegalArgumentException("Both from and to dates are required when filtering overrides.");
+        } else {
+            if (to.isBefore(from)) {
+                throw new IllegalArgumentException("Override filter end date must be on or after start date.");
+            }
+            result = coverageOverrides.findBetween(from, to);
         }
-        if (from != null && to.isBefore(from)) {
-            throw new IllegalArgumentException("Override filter end date must be on or after start date.");
-        }
-        List<CoverageOverride> result = from == null
-                ? coverageOverrides.findAllWithDetails()
-                : coverageOverrides.findBetween(from, to);
         return result.stream().map(this::coverageOverrideView).toList();
     }
 
@@ -207,6 +218,7 @@ public class ReferenceDataService {
         return new Dtos.EmployeeView(
                 employee.getId(),
                 employee.getName(),
+                employee.getEmail(),
                 pod == null ? null : pod.getId(),
                 pod == null ? null : pod.getName(),
                 employee.getPreferredWeeklyOff() == null ? null : employee.getPreferredWeeklyOff().name(),

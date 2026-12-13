@@ -50,7 +50,7 @@ From the project root in PowerShell:
 .\mvnw.cmd spring-boot:run
 ```
 
-The API listens on `http://localhost:8081`. The default CORS origins are `http://localhost:5173` and `http://localhost:3000`; configure `APP_CORS_ALLOWED_ORIGINS` when using a different frontend origin.
+The API listens on `http://localhost:8081`. The default CORS origins are `http://localhost:5173`, `http://127.0.0.1:5173`, and `http://localhost:3000`; configure `APP_CORS_ALLOWED_ORIGINS` when using a different frontend origin.
 
 ## Build and test
 
@@ -71,6 +71,31 @@ Run the packaged application:
 ```powershell
 java -jar target/roster-0.0.1-SNAPSHOT.jar
 ```
+
+## Local Docker smoke test
+
+The Compose setup runs the API and an isolated MySQL 8 database. On first
+startup, Flyway creates the schema and loads the sample data. The database is
+private to the Docker network, and the API is bound to localhost.
+
+From the project root in PowerShell, copy the example environment file, replace
+both placeholder passwords with local-only values, and start the services:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+docker compose up --build
+```
+
+In another terminal, confirm the API responds:
+
+```powershell
+curl.exe -i http://localhost:8081/api/employees
+```
+
+Stop the containers with `docker compose down`. The named MySQL volume is kept
+so the local database remains available for the next run. Do not use real
+employee data or these local credentials in a public deployment.
 
 ## REST API
 
@@ -179,3 +204,21 @@ src/
       db/migration/ Flyway schema and seed-data migrations
   test/             Automated tests
 ```
+
+## Deploy with Vercel and Render
+
+The frontend can be deployed from the `frontend` directory to Vercel. Set its
+build command to `npm run build`, output directory to `dist`, and configure
+`VITE_API_BASE_URL` to the Render API URL ending in `/api`, for example
+`https://roster-api.example.onrender.com/api`. `frontend/vercel.json` enables
+direct navigation to client-side routes.
+
+The backend has a Dockerfile and Render Blueprint in the repository root.
+Configure `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, and
+`SPRING_DATASOURCE_PASSWORD` in Render with credentials for an external managed
+MySQL database. Set `APP_CORS_ALLOWED_ORIGINS` to the exact HTTPS Vercel
+production origin. Render supplies `PORT`; Spring Boot uses it automatically.
+
+On its first connection, Flyway creates the schema and loads the repository's
+sample records. The API currently has no authentication: use only demo data and
+do not expose real employee information until access control is implemented.

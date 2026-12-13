@@ -1,0 +1,12 @@
+.git
+.github
+.mvn
+.vscode
+.idea
+.env
+.env.*
+!.env.example
+target
+frontend
+runtime-validation-report.md
+*.log
